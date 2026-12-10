@@ -142,6 +142,8 @@ before.
 Five planets under gravity, 100,000 steps per iteration: scalar `f64`
 arithmetic over a small array of structs. Result: `-0.169079859`.
 
+<!-- BEGIN GENERATED: nbody -->
+
 | Implementation  |      Throughput | ms/iter | vs C (native) |
 | --------------- | --------------: | ------: | ------------: |
 | C (native)      | 16.93 M steps/s |   5.907 |         1.00x |
@@ -152,6 +154,8 @@ arithmetic over a small array of structs. Result: `-0.169079859`.
 | C (Node)        | 16.38 M steps/s |   6.104 |         1.03x |
 | Rust (Node)     | 25.89 M steps/s |   3.863 |         0.65x |
 | Wado (Node)     | 17.80 M steps/s |   5.618 |         0.95x |
+
+<!-- END GENERATED -->
 
 #### Observed
 
@@ -221,6 +225,8 @@ In the WIR of the second, the optimizer reads each of the five bodies from the
 Every permutation of 1..9, each flipped until 1 is first: small integer arrays
 and short, data-dependent loops. Result: `8629 30`.
 
+<!-- BEGIN GENERATED: fannkuch -->
+
 | Implementation               |      Throughput | ms/iter | vs C (native) |
 | ---------------------------- | --------------: | ------: | ------------: |
 | C (native)                   | 18.91 M perms/s |  19.192 |         1.00x |
@@ -233,6 +239,8 @@ and short, data-dependent loops. Result: `8629 30`.
 | Rust (Node)                  | 14.98 M perms/s |  24.221 |         1.26x |
 | Wado (Node)                  | 16.19 M perms/s |  22.419 |         1.17x |
 | Wado (Node, LinearArray)     | 18.76 M perms/s |  19.346 |         1.01x |
+
+<!-- END GENERATED -->
 
 #### Observed
 
@@ -289,6 +297,8 @@ Builds and walks one tree of depth 15, then many of depth 4 to 14 beside one
 long-lived tree of depth 14: one allocation per node, most dying young.
 Result: `3222190` nodes.
 
+<!-- BEGIN GENERATED: binary_trees -->
+
 | Implementation  |       Throughput | ms/iter | vs C (native) |
 | --------------- | ---------------: | ------: | ------------: |
 | C (native)      |  66.07 M nodes/s |  48.766 |         1.00x |
@@ -299,6 +309,8 @@ Result: `3222190` nodes.
 | C (Node)        |  71.67 M nodes/s |  44.958 |         0.92x |
 | Rust (Node)     |  57.59 M nodes/s |  55.953 |         1.15x |
 | Wado (Node)     | 112.74 M nodes/s |  28.579 |         0.59x |
+
+<!-- END GENERATED -->
 
 C calls `malloc` and `free` per node, Rust allocates a `Box` and drops it: glibc
 natively, wasi-libc's dlmalloc and Rust's dlmalloc in Wasm. Wado allocates on
@@ -339,6 +351,8 @@ Timed, the Wado row on wasmtime with three initial heap sizes, each time over C
 A stack machine running a counted loop of 1,000,000 iterations, 17 instructions
 each: one dispatch per instruction. Result: `2028822816`.
 
+<!-- BEGIN GENERATED: interp -->
+
 | Implementation               |        Throughput | ms/iter | vs C (native) |
 | ---------------------------- | ----------------: | ------: | ------------: |
 | C (native)                   | 811.07 M instrs/s |  20.960 |         1.00x |
@@ -351,6 +365,8 @@ each: one dispatch per instruction. Result: `2028822816`.
 | Rust (Node)                  | 584.75 M instrs/s |  29.072 |         1.39x |
 | Wado (Node)                  | 604.38 M instrs/s |  28.128 |         1.34x |
 | Wado (Node, LinearArray)     | 605.92 M instrs/s |  28.056 |         1.34x |
+
+<!-- END GENERATED -->
 
 C dispatches with a `switch` on an `enum` field, Rust and Wado with a `match` on
 an enum with payloads. Each instruction reads and writes a 256-slot stack.
@@ -530,6 +546,8 @@ paths is moved out of its function.
 
 Each row's time over C (native)'s, from the results tables:
 
+<!-- BEGIN GENERATED: summary -->
+
 | Implementation               | N-body | Fannkuch-redux | Binary-trees | Interpreter |
 | ---------------------------- | -----: | -------------: | -----------: | ----------: |
 | C (native)                   |  1.00x |          1.00x |        1.00x |       1.00x |
@@ -543,16 +561,22 @@ Each row's time over C (native)'s, from the results tables:
 | Wado (Node)                  |  0.95x |          1.17x |        0.59x |       1.34x |
 | Wado (Node, LinearArray)     |      — |          1.01x |            — |       1.34x |
 
+<!-- END GENERATED -->
+
 ## Running
 
 ```sh
 mise run all                            # every benchmark
 mise run nbody                          # one: nbody, fannkuch, binary-trees, interp
+mise run update-readme                  # the fastest runs into the tables here
 ```
 
-Each benchmark first runs `deps`, which installs jco. Wado's
-[`benchmark/pick.ts`](https://github.com/wado-lang/wado/blob/main/benchmark/pick.ts)
-takes the best of several runs' logs.
+Each benchmark first runs `deps`, which installs jco. Each run writes its rows'
+figures to `build/results/<benchmark>-<time>.json`. `update-readme` puts the
+fastest run of each row there into its benchmark's table, between the
+`<!-- BEGIN GENERATED: <benchmark> -->` and `<!-- END GENERATED -->` markers,
+and rebuilds the summary from the tables. A benchmark with no run keeps its
+table, so delete `build/results/` to start afresh.
 
 Prerequisites:
 

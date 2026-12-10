@@ -28,6 +28,10 @@ MISE_JOBS=1 mise run binary-trees
 MISE_JOBS=1 mise run interp
 """
 
+[tasks.update-readme]
+description = "Put the fastest run of each row in build/results/ into README.md's tables"
+run = "wado run tools/update_readme.wado"
+
 [tasks.nbody]
 description = "Scalar f64 arithmetic over a small array of structs"
 depends = ["deps"]

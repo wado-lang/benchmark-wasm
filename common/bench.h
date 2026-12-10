@@ -1,6 +1,6 @@
 // The timing loop every C benchmark here shares, native and Wasm alike. It
 // mirrors `core:benchmark`: calibrate the iteration count toward a one-second
-// run, then print one throughput line in the format `benchmark/logs.ts` reads.
+// run, then print one throughput line in the format `run.sh` reads.
 
 #ifndef BENCH_H
 #define BENCH_H

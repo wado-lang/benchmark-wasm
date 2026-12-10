@@ -55,27 +55,59 @@ for s in "" $SUFFIXES; do
     node common/transpile.mjs "$BUILD/$n.wasm" "$BUILD/$n"
 done
 
-echo "=== C (native) ==="
-"$BUILD/${b}_c"
-echo "=== Rust (native) ==="
-"$BUILD/${b}_rs"
-echo "=== C (wasmtime) ==="
-wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_c.wasm"
-echo "=== Rust (wasmtime) ==="
-wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_rs.wasm"
-echo "=== Wado (wasmtime) ==="
-wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_wado.wasm"
+# Each row's figures, as JSON objects. Every harness prints the line
+# `core:benchmark` prints, which is the only output a Wado row's harness has, so
+# the figures are read from that line for every row alike.
+ROWS=()
+
+# `row <name> <command...>`: runs one row, prints its output, and records it.
+row() {
+    local name=$1 out line rate="" ms="" iters="" result=""
+    shift
+    echo "=== $name ==="
+    out=$("$@")
+    printf '%s\n' "$out"
+    while IFS= read -r line; do
+        if [[ $line =~ ^\ +(.+/s)\ +\(([0-9.]+)\ ms/iter,\ ([0-9]+)\ iter\)$ ]]; then
+            rate=${BASH_REMATCH[1]}
+            ms=${BASH_REMATCH[2]}
+            iters=${BASH_REMATCH[3]}
+        elif [[ $line =~ ^\ +result:\ (.*)$ ]]; then
+            result=${BASH_REMATCH[1]}
+        fi
+    done <<< "$out"
+    if [ -z "$ms" ] || [ -z "$result" ]; then
+        echo "$name printed no throughput line or no result" >&2
+        exit 1
+    fi
+    ROWS+=("{\"name\": \"$name\", \"rate\": \"$rate\", \"ms_per_iter\": $ms, \"iterations\": $iters, \"result\": \"$result\"}")
+}
+
+row "C (native)" "$BUILD/${b}_c"
+row "Rust (native)" "$BUILD/${b}_rs"
+row "C (wasmtime)" wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_c.wasm"
+row "Rust (wasmtime)" wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_rs.wasm"
+row "Wado (wasmtime)" wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_wado.wasm"
 if [ -f "$LINEAR" ]; then
-    echo "=== Wado (wasmtime, LinearArray) ==="
-    wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_wado_linear.wasm"
+    row "Wado (wasmtime, LinearArray)" wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_wado_linear.wasm"
 fi
-echo "=== C (Node) ==="
-node --no-warnings common/wasi.mjs "$BUILD/${b}_c.wasm"
-echo "=== Rust (Node) ==="
-node --no-warnings common/wasi.mjs "$BUILD/${b}_rs.wasm"
-echo "=== Wado (Node) ==="
-node common/jco.mjs "$BUILD/${b}_wado_node/${b}_wado_node.js"
+row "C (Node)" node --no-warnings common/wasi.mjs "$BUILD/${b}_c.wasm"
+row "Rust (Node)" node --no-warnings common/wasi.mjs "$BUILD/${b}_rs.wasm"
+row "Wado (Node)" node common/jco.mjs "$BUILD/${b}_wado_node/${b}_wado_node.js"
 if [ -f "$LINEAR" ]; then
-    echo "=== Wado (Node, LinearArray) ==="
-    node common/jco.mjs "$BUILD/${b}_wado_linear_node/${b}_wado_linear_node.js"
+    row "Wado (Node, LinearArray)" node common/jco.mjs "$BUILD/${b}_wado_linear_node/${b}_wado_linear_node.js"
 fi
+
+# One file per run, so `mise run update-readme` can take the fastest of several.
+RESULTS="$BUILD/results"
+mkdir -p "$RESULTS"
+OUT="$RESULTS/$b-$(date -u +%Y%m%dT%H%M%SZ).json"
+{
+    printf '{"benchmark": "%s", "rows": [\n' "$b"
+    for i in "${!ROWS[@]}"; do
+        [ "$i" -gt 0 ] && printf ',\n'
+        printf '  %s' "${ROWS[$i]}"
+    done
+    printf '\n]}\n'
+} > "$OUT"
+echo "=== Results: $OUT ==="

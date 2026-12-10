@@ -1,7 +1,7 @@
 // The timing loop every Rust benchmark here shares, native and Wasm alike. It
 // mirrors `core:benchmark`: one warmup, then calibrate the iteration count
 // toward a one-second batch, and print one throughput line in the format
-// `benchmark/logs.ts` reads. `f` must pass its input through `black_box`, or
+// `run.sh` reads. `f` must pass its input through `black_box`, or
 // a compiler that sees it pure computes it once for the whole batch.
 
 use std::hint::black_box;

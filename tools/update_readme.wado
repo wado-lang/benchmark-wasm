@@ -1,0 +1,214 @@
+//! Puts the fastest run of each row that `build/results/` holds into
+//! README.md's results tables, then rebuilds the summary from those tables.
+//! Each table sits between `<!-- BEGIN GENERATED: <id> -->` and
+//! `<!-- END GENERATED -->`; a benchmark with no run keeps its table.
+
+use { println, Stdout } from "core:cli";
+use fs from "core:fs";
+use { Preopens } from "core:fs";
+use { from_string } from "core:json";
+use { HashMap } from "core:collections";
+
+global README: String = "README.md";
+global RESULTS: String = "build/results";
+global END: String = "<!-- END GENERATED -->";
+global BASELINE: String = "C (native)";
+
+struct Row {
+    name: String,
+    rate: String,
+    ms_per_iter: f64,
+    iterations: i64,
+    result: String,
+}
+
+struct Run {
+    benchmark: String,
+    rows: List<Row>,
+}
+
+/// The benchmarks as the README orders them: each one's directory and the name
+/// its heading gives it.
+fn benchmarks() -> List<[String, String]> {
+    return [
+        ["nbody", "N-body"],
+        ["fannkuch", "Fannkuch-redux"],
+        ["binary_trees", "Binary-trees"],
+        ["interp", "Interpreter"],
+    ];
+}
+
+/// The rows as every table orders them.
+fn row_names() -> List<String> {
+    return [
+        "C (native)", "Rust (native)", "C (wasmtime)", "Rust (wasmtime)", "Wado (wasmtime)",
+        "Wado (wasmtime, LinearArray)", "C (Node)", "Rust (Node)", "Wado (Node)", "Wado (Node, LinearArray)",
+    ];
+}
+
+fn key(benchmark: &String, row: &String) -> String {
+    return `${benchmark}/${row}`;
+}
+
+/// The fastest run of each row, keyed by `key`. Every row of one benchmark must
+/// print the same result, or the rows did not do the same computation.
+fn fastest_rows() -> HashMap<String, Row> with Preopens {
+    let mut fastest = HashMap::<String, Row>::new();
+    let mut results = HashMap::<String, String>::new();
+    let entries = match fs::read_dir(RESULTS) {
+        Ok(entries) => entries,
+        Err(e) => panic(`${e}: run a benchmark first`),
+    };
+    for let entry of entries {
+        if !entry.name.ends_with(".json") {
+            continue;
+        }
+        let path = fs::join(RESULTS, &entry.name);
+        let recorded = from_string::<Run>(fs::read_to_string(&path).unwrap()).unwrap();
+        for let row of recorded.rows {
+            let expected = results.get_or_insert(recorded.benchmark, row.result);
+            assert expected == row.result, `${path}: ${row.name} printed another result`;
+            let k = key(&recorded.benchmark, &row.name);
+            if let Some(kept) = fastest.get(k) && kept.ms_per_iter <= row.ms_per_iter {
+                continue;
+            }
+            fastest[k] = row;
+        }
+    }
+    return fastest;
+}
+
+fn width(s: &String) -> i32 {
+    return s.chars().count();
+}
+
+/// A Markdown table, its columns padded to one width: the first column aligned
+/// left, the rest right.
+fn markdown_table(header: List<String>, rows: List<List<String>>) -> String {
+    let mut widths: List<i32> = [];
+    for let cell of &header {
+        widths.push(width(cell));
+    }
+    for let row of &rows {
+        for let i of 0..<row.len() {
+            widths[i] = i32::max(widths[i], width(&row[i]));
+        }
+    }
+    let mut separator: List<String> = [];
+    for let i of 0..<widths.len() {
+        if i == 0 {
+            separator.push("-".repeat(widths[i]));
+        } else {
+            separator.push(`${"-".repeat(widths[i] - 1)}:`);
+        }
+    }
+    let mut out = table_line(&header, &widths);
+    out.push_str(&table_line(&separator, &widths));
+    for let row of &rows {
+        out.push_str(&table_line(row, &widths));
+    }
+    return out;
+}
+
+fn table_line(cells: &List<String>, widths: &List<i32>) -> String {
+    let mut out = "|";
+    for let i of 0..<cells.len() {
+        let pad = " ".repeat(widths[i] - width(&cells[i]));
+        if i == 0 {
+            out.push_str(` ${cells[i]}${pad} |`);
+        } else {
+            out.push_str(` ${pad}${cells[i]} |`);
+        }
+    }
+    out.push_str("\n");
+    return out;
+}
+
+/// One benchmark's results table, or `null` where no run of it is in RESULTS.
+fn results_table(benchmark: &String, fastest: &HashMap<String, Row>) -> Option<String> {
+    let Some(baseline) = fastest.get(key(benchmark, &BASELINE)) else {
+        return null;
+    };
+    let mut rows: List<List<String>> = [];
+    for let name of row_names() {
+        if let Some(row) = fastest.get(key(benchmark, &name)) {
+            let ratio = row.ms_per_iter / baseline.ms_per_iter;
+            rows.push([name, row.rate, `${row.ms_per_iter:.3}`, `${ratio:.2}x`]);
+        }
+    }
+    return Some(markdown_table(["Implementation", "Throughput", "ms/iter", "vs C (native)"], rows));
+}
+
+fn begin_marker(id: &String) -> String {
+    return `<!-- BEGIN GENERATED: ${id} -->`;
+}
+
+/// The byte range of what lies between the markers of `id`.
+fn block_range(text: &String, id: &String) -> [i32, i32] {
+    let begin = begin_marker(id);
+    let Some(at) = text.find(&begin) else {
+        panic(`${README} has no ${begin}`);
+    };
+    let start = at + begin.len();
+    let rest = text.as_str_slice().slice(start, text.len());
+    let Some(length) = rest.find(&END) else {
+        panic(`${README}: ${begin} has no ${END}`);
+    };
+    return [start, start + length];
+}
+
+fn replace_block(text: &String, id: &String, body: &String) -> String {
+    let [start, end] = block_range(text, id);
+    let s = text.as_str_slice();
+    return `${s.slice(0, start)}\n\n${body}\n${s.slice(end, text.len())}`;
+}
+
+/// Each row's time over C (native)'s, keyed by `key`, read back from the
+/// results tables, so a benchmark with no run keeps the figures it shows.
+fn ratios_in_tables(text: &String) -> HashMap<String, String> {
+    let mut ratios = HashMap::<String, String>::new();
+    for let [benchmark, _] of benchmarks() {
+        let [start, end] = block_range(text, &benchmark);
+        let mut body = text.as_str_slice().slice(start, end).lines();
+        body.next();
+        body.next();
+        for let line of body {
+            if !line.starts_with("|") {
+                continue;
+            }
+            let cells: List<String> = line.split("|").map(|c| c.trim().to_string()).collect();
+            ratios[key(&benchmark, &cells[1])] = cells[4];
+        }
+    }
+    return ratios;
+}
+
+fn summary_table(text: &String) -> String {
+    let ratios = ratios_in_tables(text);
+    let mut header: List<String> = ["Implementation"];
+    for let [_, title] of benchmarks() {
+        header.push(title);
+    }
+    let mut rows: List<List<String>> = [];
+    for let name of row_names() {
+        let mut row: List<String> = [name];
+        for let [benchmark, _] of benchmarks() {
+            row.push(ratios.get(key(&benchmark, &name)).unwrap_or("—"));
+        }
+        rows.push(row);
+    }
+    return markdown_table(header, rows);
+}
+
+export fn run() with (Stdout, Preopens) {
+    let fastest = fastest_rows();
+    let mut text = fs::read_to_string(README).unwrap();
+    for let [benchmark, _] of benchmarks() {
+        if let Some(table) = results_table(&benchmark, &fastest) {
+            text = replace_block(&text, &benchmark, &table);
+            println(`updated ${benchmark}`);
+        }
+    }
+    text = replace_block(&text, &"summary", &summary_table(&text));
+    fs::write(README, &text).unwrap();
+}
