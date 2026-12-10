@@ -1,13 +1,21 @@
 # Each benchmark here runs one algorithm, written the way each language would
 # write it, as C, Rust and Wado: C and Rust natively, and all three on wasmtime
 # and on Node. See README.md. `run.sh` builds and runs every row.
-#
-# The Wasm rows need the wasmtime CLI that `mise run build-wasmtime` builds at
-# the repository root, the version Wado embeds, and Wado's Node rows the jco
-# that `mise run jco-deps` installs there.
 
 [tools]
+"github:wado-lang/wado" = "latest"
+# The version the released `wado` embeds, so every Wasm row runs on Wado's engine.
+"github:bytecodealliance/wasmtime" = "51.0.0"
 "github:WebAssembly/wasi-sdk" = "latest" # clang + wasm-ld + wasi-sysroot for C Wasm
+node = "26" # the stable JSPI jco's output needs
+
+[settings]
+# The platforms `wado` is released for, less Windows, where `run.sh` does not run.
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64"]
+
+[tasks.deps]
+description = "Install jco"
+run = "npm install"
 
 [tasks.all]
 description = "Run every Wasm characteristics benchmark serially"
@@ -22,16 +30,20 @@ MISE_JOBS=1 mise run interp
 
 [tasks.nbody]
 description = "Scalar f64 arithmetic over a small array of structs"
+depends = ["deps"]
 run = "bash run.sh nbody"
 
 [tasks.fannkuch]
 description = "Small integer arrays and short data-dependent loops"
+depends = ["deps"]
 run = "bash run.sh fannkuch"
 
 [tasks.binary-trees]
 description = "Allocation of many small, short-lived objects"
+depends = ["deps"]
 run = "bash run.sh binary_trees"
 
 [tasks.interp]
 description = "A bytecode interpreter's dispatch loop"
+depends = ["deps"]
 run = "bash run.sh interp"

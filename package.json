@@ -1,0 +1,8 @@
+{
+  "name": "benchmark-wasm",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@bytecodealliance/jco": "latest"
+  }
+}

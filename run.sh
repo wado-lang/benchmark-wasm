@@ -9,8 +9,6 @@ set -e
 BUILD=build
 mkdir -p "$BUILD"
 
-WASMTIME=../vendor/wasmtime/target/release/wasmtime
-
 # Every Wasm row runs on one wasmtime, the version Wado embeds, under one set of
 # flags. Spectre mitigation is off, as `benchmark/` runs Wado: the native rows
 # run unguarded. The GC flags are what `wado run` sets and only reach a module
@@ -27,13 +25,10 @@ NATIVE_CC=${NATIVE_CC:-/usr/bin/clang}
 
 RUST_FLAGS="--edition 2024 -C opt-level=3 -C codegen-units=1 -C panic=abort -C strip=debuginfo"
 
-source ../benchmark/wado.sh
+# `WADO_BIN` replaces the released compiler, to measure another build of it.
+WADO=${WADO_BIN:-wado}
 
 b=$1
-if [ ! -x "$WASMTIME" ]; then
-    echo "wasmtime CLI not found; run 'mise run build-wasmtime' at the repository root" >&2
-    exit 1
-fi
 echo "=== Compiling $b ==="
 "$NATIVE_CC" -O3 -o "$BUILD/${b}_c" "$b/$b.c" -lm
 rustc $RUST_FLAGS -o "$BUILD/${b}_rs" "$b/$b.rs"
@@ -43,12 +38,12 @@ rustc $RUST_FLAGS --target wasm32-wasip1 -C target-feature=+simd128 -o "$BUILD/$
 # call that reports one makes the loop around it slower, which measures the
 # message rather than the check. No profile, as C and Rust have none.
 WADO_FLAGS="-O2 -f bare-asserts -f no-pgo"
-wado compile $WADO_FLAGS -o "$BUILD/${b}_wado.wasm" "$b/$b.wado"
+"$WADO" compile $WADO_FLAGS -o "$BUILD/${b}_wado.wasm" "$b/$b.wado"
 # Where the data fits a linear array, a row runs the same Wado program over
 # `LinearArray` in place of `List`.
 LINEAR="$b/${b}_linear.wado"
 if [ -f "$LINEAR" ]; then
-    wado compile $WADO_FLAGS -o "$BUILD/${b}_wado_linear.wasm" "$LINEAR"
+    "$WADO" compile $WADO_FLAGS -o "$BUILD/${b}_wado_linear.wasm" "$LINEAR"
 fi
 # On Node, Wado runs as JS that jco transpiles the component to, and V8 has no
 # wide-arithmetic, so that build leaves it out.
@@ -56,8 +51,8 @@ SUFFIXES=""
 [ -f "$LINEAR" ] && SUFFIXES="_linear"
 for s in "" $SUFFIXES; do
     n="${b}_wado${s}_node"
-    wado compile $WADO_FLAGS -f no-wide-arithmetic -o "$BUILD/$n.wasm" "$b/$b$s.wado"
-    node ../tools/jco/transpile-released.mjs "$BUILD/$n.wasm" "$BUILD/$n" > /dev/null
+    "$WADO" compile $WADO_FLAGS -f no-wide-arithmetic -o "$BUILD/$n.wasm" "$b/$b$s.wado"
+    node common/transpile.mjs "$BUILD/$n.wasm" "$BUILD/$n"
 done
 
 echo "=== C (native) ==="
@@ -65,14 +60,14 @@ echo "=== C (native) ==="
 echo "=== Rust (native) ==="
 "$BUILD/${b}_rs"
 echo "=== C (wasmtime) ==="
-$WASMTIME run $WASMTIME_FLAGS "$BUILD/${b}_c.wasm"
+wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_c.wasm"
 echo "=== Rust (wasmtime) ==="
-$WASMTIME run $WASMTIME_FLAGS "$BUILD/${b}_rs.wasm"
+wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_rs.wasm"
 echo "=== Wado (wasmtime) ==="
-$WASMTIME run $WASMTIME_FLAGS "$BUILD/${b}_wado.wasm"
+wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_wado.wasm"
 if [ -f "$LINEAR" ]; then
     echo "=== Wado (wasmtime, LinearArray) ==="
-    $WASMTIME run $WASMTIME_FLAGS "$BUILD/${b}_wado_linear.wasm"
+    wasmtime run $WASMTIME_FLAGS "$BUILD/${b}_wado_linear.wasm"
 fi
 echo "=== C (Node) ==="
 node --no-warnings common/wasi.mjs "$BUILD/${b}_c.wasm"

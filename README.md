@@ -7,7 +7,8 @@ Each benchmark is one algorithm, written the way each language would write it,
 not ported line by line. Every row prints the same result, which the table of
 each benchmark lists, so all rows do the same computation.
 
-[`benchmark/`](../benchmark/README.md) answers another question: how Wado
+Wado's [`benchmark/`](https://github.com/wado-lang/wado/tree/main/benchmark)
+answers another question: how Wado
 compares with the fastest native implementation of a task, library against
 library. Here every Wasm row runs the same algorithm on the same engine, so a
 gap between two Wasm rows is the compiler and the language, and a gap between a
@@ -545,22 +546,22 @@ Each row's time over C (native)'s, from the results tables:
 ## Running
 
 ```sh
-mise run benchmark-wasm-all             # every benchmark, from the repository root
-mise run -C benchmark-wasm nbody        # one: nbody, fannkuch, binary-trees, interp
-mise exec -- node benchmark/pick.ts run1.log run2.log run3.log   # best of three
+mise run all                            # every benchmark
+mise run nbody                          # one: nbody, fannkuch, binary-trees, interp
 ```
 
-`benchmark-wasm-all` first builds the wasmtime CLI from `vendor/wasmtime` and
-installs jco. Running one benchmark alone needs both (`mise run build-wasmtime`,
-`mise run jco-deps`).
+Each benchmark first runs `deps`, which installs jco. Wado's
+[`benchmark/pick.ts`](https://github.com/wado-lang/wado/blob/main/benchmark/pick.ts)
+takes the best of several runs' logs.
 
 Prerequisites:
 
 - the system's `clang` (`/usr/bin/clang`, or `NATIVE_CC`);
-- `rustc` with the `wasm32-wasip1` target;
-- wasi-sdk, which `mise install` in this directory provides;
-- Node 26, whose stable JSPI jco's output needs, pinned by the repository's
-  `mise.toml`.
+- rustup, which installs the `rustc` and the `wasm32-wasip1` target that
+  `rust-toolchain.toml` pins;
+- what `mise install` provides: the released `wado`, the wasmtime CLI of the
+  version it embeds, wasi-sdk, and Node 26, whose stable JSPI jco's output
+  needs.
 
-Run `run.sh` under `mise`, so it finds wasi-sdk and Node.
-`WASMTIME_EXTRA_FLAGS` appends flags to every wasmtime row.
+Run `run.sh` under `mise`, so it finds them. `WADO_BIN` names another `wado`
+to measure, and `WASMTIME_EXTRA_FLAGS` appends flags to every wasmtime row.
