@@ -80,6 +80,6 @@ fn main() {
         Load(0), Push(1), Add, Store(0), Jump(4),
         Load(1), Halt,
     ];
-    let acc = bench::run(17.0 * n as f64 + 10.0, "instrs", || execute(black_box(&code)));
+    let acc = bench::run("interp", 17.0 * n as f64 + 10.0, "instrs", || execute(black_box(&code)));
     println!("  result: {acc}");
 }

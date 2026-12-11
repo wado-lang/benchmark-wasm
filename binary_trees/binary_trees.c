@@ -57,7 +57,7 @@ BENCH_FN static long binary_trees(int max_depth) {
 int main(void) {
     volatile int depth = 14;
     long nodes = binary_trees(depth);
-    BENCH_RUN((double)nodes, "nodes", nodes, binary_trees(depth));
+    BENCH_RUN("binary-trees", (double)nodes, "nodes", nodes, binary_trees(depth));
     printf("  result: %ld\n", nodes);
     return 0;
 }

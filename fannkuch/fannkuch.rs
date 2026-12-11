@@ -47,6 +47,6 @@ fn fannkuch(n: usize) -> (i32, i32) {
 fn main() {
     let n = 9;
     let perms: usize = (2..=n).product();
-    let (checksum, max_flips) = bench::run(perms as f64, "perms", || fannkuch(black_box(n)));
+    let (checksum, max_flips) = bench::run("fannkuch", perms as f64, "perms", || fannkuch(black_box(n)));
     println!("  result: {checksum} {max_flips}");
 }

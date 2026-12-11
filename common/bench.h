@@ -1,6 +1,6 @@
 // The timing loop every C benchmark here shares, native and Wasm alike. It
 // mirrors `core:benchmark`: calibrate the iteration count toward a one-second
-// run, then print one throughput line in the format `run.sh` reads.
+// run, then print the JSON record `core:benchmark` prints.
 
 #ifndef BENCH_H
 #define BENCH_H
@@ -25,14 +25,12 @@ static long long bench_next_iters(long long n, long long elapsed) {
     return est;
 }
 
-static void bench_report(double work_per_iter, const char *unit, long long n, long long elapsed_ns) {
-    double rate = work_per_iter * (double)n / ((double)elapsed_ns / 1e9);
-    const char *prefix = "";
-    if (rate >= 1e9) { rate /= 1e9; prefix = "G "; }
-    else if (rate >= 1e6) { rate /= 1e6; prefix = "M "; }
-    else if (rate >= 1e3) { rate /= 1e3; prefix = "k "; }
-    printf("  %.2f %s%s/s   (%.3f ms/iter, %lld iter)\n", rate, prefix, unit,
-           (double)elapsed_ns / (double)n / 1e6, n);
+// `name` and `unit` are literals with nothing JSON escapes.
+static void bench_report(const char *name, double work_per_iter, const char *unit, long long n,
+                         long long elapsed_ns) {
+    printf("{\"benchmark\":\"%s\",\"phase\":\"\",\"iterations\":%lld,\"elapsed_ns\":%lld,"
+           "\"work_per_iter\":%.17g,\"unit\":\"%s\"}\n",
+           name, n, elapsed_ns, work_per_iter, unit);
 }
 
 // Tells the compiler something reads `*p`, so the work that produced it stays.
@@ -51,7 +49,7 @@ static inline void bench_escape(void *p) {
 // `body` calls a `BENCH_FN` function, and must read its input through a
 // `volatile`, or a compiler that sees it pure computes it once for the whole
 // batch.
-#define BENCH_RUN(work_per_iter, unit, result, body)                       \
+#define BENCH_RUN(name, work_per_iter, unit, result, body)                 \
     do {                                                                   \
         result = (body);                                                   \
         long long n_ = 1;                                                  \
@@ -64,7 +62,7 @@ static inline void bench_escape(void *p) {
             long long elapsed_ = bench_now_ns() - start_;                  \
             long long next_ = bench_next_iters(n_, elapsed_);              \
             if (elapsed_ >= BENCH_TARGET_NS || next_ <= n_) {              \
-                bench_report((work_per_iter), (unit), n_, elapsed_);       \
+                bench_report((name), (work_per_iter), (unit), n_, elapsed_); \
                 break;                                                     \
             }                                                              \
             n_ = next_;                                                    \

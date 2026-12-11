@@ -39,6 +39,6 @@ fn binary_trees(max_depth: i32) -> i64 {
 fn main() {
     let depth = 14;
     let nodes = binary_trees(depth);
-    let nodes = bench::run(nodes as f64, "nodes", || binary_trees(black_box(depth)));
+    let nodes = bench::run("binary-trees", nodes as f64, "nodes", || binary_trees(black_box(depth)));
     println!("  result: {nodes}");
 }

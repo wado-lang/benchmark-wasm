@@ -47,7 +47,7 @@ int main(void) {
     int64_t acc = 0;
     // Escaped, so each run reads the program as data rather than a constant
     // to specialize on.
-    BENCH_RUN(17.0 * (double)n + 10.0, "instrs", acc, (bench_escape(code), execute(code)));
+    BENCH_RUN("interp", 17.0 * (double)n + 10.0, "instrs", acc, (bench_escape(code), execute(code)));
     printf("  result: %lld\n", (long long)acc);
     return 0;
 }

@@ -90,7 +90,7 @@ BENCH_FN static double simulate(int steps) {
 int main(void) {
     volatile int steps = 100000;
     double e = 0;
-    BENCH_RUN((double)steps, "steps", e, simulate(steps));
+    BENCH_RUN("nbody", (double)steps, "steps", e, simulate(steps));
     printf("  result: %.9f\n", e);
     return 0;
 }

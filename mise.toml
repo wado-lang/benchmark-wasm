@@ -3,7 +3,7 @@
 # and on Node. See README.md. `run.sh` builds and runs every row.
 
 [tools]
-"github:wado-lang/wado" = "latest"
+"github:wado-lang/wado" = { version = "latest", minimum_release_age = "0s" }
 # The version the released `wado` embeds, so every Wasm row runs on Wado's engine.
 "github:bytecodealliance/wasmtime" = "51.0.0"
 "github:WebAssembly/wasi-sdk" = "latest" # clang + wasm-ld + wasi-sysroot for C Wasm

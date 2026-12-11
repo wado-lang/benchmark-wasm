@@ -48,7 +48,7 @@ int main(void) {
     int perms = 1;
     for (int i = 2; i <= n; i++) perms *= i;
     Result res = {0, 0};
-    BENCH_RUN((double)perms, "perms", res, fannkuch(n));
+    BENCH_RUN("fannkuch", (double)perms, "perms", res, fannkuch(n));
     printf("  result: %d %d\n", res.checksum, res.max_flips);
     return 0;
 }

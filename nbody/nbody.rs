@@ -120,6 +120,6 @@ fn simulate(steps: i32) -> f64 {
 
 fn main() {
     let steps = 100_000;
-    let e = bench::run(steps as f64, "steps", || simulate(black_box(steps)));
+    let e = bench::run("nbody", steps as f64, "steps", || simulate(black_box(steps)));
     println!("  result: {e:.9}");
 }

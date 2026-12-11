@@ -297,7 +297,7 @@ Builds and walks one tree of depth 15, then many of depth 4 to 14 beside one
 long-lived tree of depth 14: one allocation per node, most dying young.
 Result: `3222190` nodes.
 
-<!-- BEGIN GENERATED: binary_trees -->
+<!-- BEGIN GENERATED: binary-trees -->
 
 | Implementation  |       Throughput | ms/iter | vs C (native) |
 | --------------- | ---------------: | ------: | ------------: |
@@ -571,8 +571,9 @@ mise run nbody                          # one: nbody, fannkuch, binary-trees, in
 mise run update-readme                  # the fastest runs into the tables here
 ```
 
-Each benchmark first runs `deps`, which installs jco. Each run writes its rows'
-figures to `build/results/<benchmark>-<time>.json`. `update-readme` puts the
+Each benchmark first runs `deps`, which installs jco. Every program prints the
+JSON record `core:benchmark` prints, and each run writes its rows' records to
+`build/results/<benchmark>-<time>.jsonl`. `update-readme` puts the
 fastest run of each row there into its benchmark's table, between the
 `<!-- BEGIN GENERATED: <benchmark> -->` and `<!-- END GENERATED -->` markers,
 and rebuilds the summary from the tables. A benchmark with no run keeps its

@@ -3,6 +3,7 @@
 //! Each table sits between `<!-- BEGIN GENERATED: <id> -->` and
 //! `<!-- END GENERATED -->`; a benchmark with no run keeps its table.
 
+use { format_rate } from "core:benchmark";
 use { println, Stdout } from "core:cli";
 use fs from "core:fs";
 use { Preopens } from "core:fs";
@@ -14,26 +15,36 @@ global RESULTS: String = "build/results";
 global END: String = "<!-- END GENERATED -->";
 global BASELINE: String = "C (native)";
 
+/// The record `core:benchmark` prints, as `run.sh` tags it with the row that
+/// printed it and the result the program printed after it.
 struct Row {
-    name: String,
-    rate: String,
-    ms_per_iter: f64,
-    iterations: i64,
+    benchmark: String,
+    iterations: i32,
+    elapsed_ns: u64,
+    work_per_iter: f64,
+    unit: String,
+    #[wire(name = "impl")]
+    implementation: String,
     result: String,
 }
 
-struct Run {
-    benchmark: String,
-    rows: List<Row>,
+impl Row {
+    fn ms_per_iter(&self) -> f64 {
+        return self.elapsed_ns as f64 / self.iterations as f64 / 1_000_000.0;
+    }
+
+    fn rate(&self) -> String {
+        return format_rate(self.work_per_iter * self.iterations as f64, self.elapsed_ns, self.unit);
+    }
 }
 
-/// The benchmarks as the README orders them: each one's directory and the name
-/// its heading gives it.
+/// The benchmarks as the README orders them: each one's name in its records
+/// and the name its heading gives it.
 fn benchmarks() -> List<[String, String]> {
     return [
         ["nbody", "N-body"],
         ["fannkuch", "Fannkuch-redux"],
-        ["binary_trees", "Binary-trees"],
+        ["binary-trees", "Binary-trees"],
         ["interp", "Interpreter"],
     ];
 }
@@ -60,16 +71,16 @@ fn fastest_rows() -> HashMap<String, Row> with Preopens {
         Err(e) => panic(`${e}: run a benchmark first`),
     };
     for let entry of entries {
-        if !entry.name.ends_with(".json") {
+        if !entry.name.ends_with(".jsonl") {
             continue;
         }
         let path = fs::join(RESULTS, &entry.name);
-        let recorded = from_string::<Run>(fs::read_to_string(&path).unwrap()).unwrap();
-        for let row of recorded.rows {
-            let expected = results.get_or_insert(recorded.benchmark, row.result);
-            assert expected == row.result, `${path}: ${row.name} printed another result`;
-            let k = key(&recorded.benchmark, &row.name);
-            if let Some(kept) = fastest.get(k) && kept.ms_per_iter <= row.ms_per_iter {
+        for let line of fs::read_to_string(&path).unwrap().lines() {
+            let row = from_string::<Row, _>(line).unwrap();
+            let expected = results.get_or_insert(row.benchmark, row.result);
+            assert expected == row.result, `${path}: ${row.implementation} printed another result`;
+            let k = key(&row.benchmark, &row.implementation);
+            if let Some(kept) = fastest.get(k) && kept.ms_per_iter() <= row.ms_per_iter() {
                 continue;
             }
             fastest[k] = row;
@@ -132,8 +143,8 @@ fn results_table(benchmark: &String, fastest: &HashMap<String, Row>) -> Option<S
     let mut rows: List<List<String>> = [];
     for let name of row_names() {
         if let Some(row) = fastest.get(key(benchmark, &name)) {
-            let ratio = row.ms_per_iter / baseline.ms_per_iter;
-            rows.push([name, row.rate, `${row.ms_per_iter:.3}`, `${ratio:.2}x`]);
+            let ratio = row.ms_per_iter() / baseline.ms_per_iter();
+            rows.push([name, row.rate(), `${row.ms_per_iter():.3}`, `${ratio:.2}x`]);
         }
     }
     return Some(markdown_table(["Implementation", "Throughput", "ms/iter", "vs C (native)"], rows));
